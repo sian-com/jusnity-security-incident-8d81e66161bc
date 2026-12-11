@@ -50,15 +50,16 @@ CREATE TABLE portal_messages (
     sent_at    timestamptz NOT NULL DEFAULT now()
 );
 
--- 運用コンソールの操作記録（main では何も書き込まれない）
+-- 層4：運用コンソールの操作記録（許可・拒否の両方。個人情報・トークンは書かない）
 CREATE TABLE ops_audit_log (
     log_id         bigserial PRIMARY KEY,
     occurred_at    timestamptz NOT NULL DEFAULT now(),
     actor          text NOT NULL,
     endpoint       text NOT NULL,
-    decision       text NOT NULL,
+    decision       text NOT NULL CHECK (decision IN ('allowed', 'denied')),
     reason         text NOT NULL DEFAULT '',
-    returned_count integer NOT NULL DEFAULT 0
+    returned_count integer NOT NULL DEFAULT 0 CHECK (returned_count >= 0),
+    bulk_alert     boolean NOT NULL DEFAULT false
 );
 
 INSERT INTO portal_jobs (title, work_style, hourly_wage_yen) VALUES
@@ -66,7 +67,8 @@ INSERT INTO portal_jobs (title, work_style, hourly_wage_yen) VALUES
     ('カスタマーサポート（チャット対応）', '在宅', 1250),
     ('Webライター（求人記事）', '在宅', 1400);
 
--- パスワードは教材用のデモ値（LabDemoPass-0N）。main ではソルトなしの SHA-256 で保存している
+-- パスワードは教材用のデモ値（LabDemoPass-0N）。旧方式（ソルトなしの SHA-256）の値をそのまま残した移行前の状態。
+-- 層2・層3：アプリの起動時に、論理削除の行を物理削除し、旧方式の値を scrypt で包み直す
 INSERT INTO portal_members
     (email, password_hash, full_name, full_name_kana, birth_date, gender, phone, postal_code, address, career_summary, status, withdrawn_at)
 VALUES
@@ -96,5 +98,11 @@ INSERT INTO portal_messages (member_id, body) VALUES
     (4, '佐藤 花子です。面談の候補日は 9/1 午前です。'),
     (2, '旧アカウントからの問い合わせ（090-0000-0021 へ連絡希望）');
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lab_app;
+-- アプリの接続ロールに残す権限（表ごと）
+--   portal_jobs                                       : SELECT のみ
+--   portal_members / sessions / applications / messages : SELECT, INSERT, UPDATE, DELETE（退会時の物理削除に DELETE が要る）
+--   ops_audit_log                                     : INSERT のみ（アプリから読み出し・書き換え・削除はできない）
+GRANT SELECT ON portal_jobs TO lab_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON portal_members, portal_sessions, portal_applications, portal_messages TO lab_app;
+GRANT INSERT ON ops_audit_log TO lab_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lab_app;

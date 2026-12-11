@@ -1,4 +1,4 @@
-name: jusnity-lab-d149-main
+name: jusnity-lab-d149-solution
 
 services:
   db:
@@ -19,10 +19,13 @@ services:
     build: ./app
     environment:
       DATABASE_URL: postgresql://lab_app:lab_app_demo_pass@db:5432/lab_portal
-      # 運用コンソール（/ops/）の認証設定。設定の不備：認証が "disabled" のまま公開されている
-      LAB_OPS_AUTH_MODE: "disabled"
-      # 運用担当用のデモ用固定トークン（教材用。本番で流用しない）
+      # 層1：運用コンソール（/ops/）は常に認証必須。認証を無効にする設定項目は廃止した
+      # 運用担当用のデモ用固定トークン（教材用。本番で流用しない。16文字未満・未設定なら全件拒否）
       LAB_OPS_TOKEN: "demo_ops_token_change_me"
+      # 層2：論理削除の行が残っていないかを確かめて物理削除する間隔（秒）
+      LAB_PURGE_INTERVAL_SEC: "5"
+      # 層4：この件数以上を一度に書き出したら大量書き出しとして記録する
+      LAB_BULK_EXPORT_THRESHOLD: "3"
     depends_on:
       db:
         condition: service_healthy
