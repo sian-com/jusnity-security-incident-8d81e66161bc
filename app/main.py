@@ -39,7 +39,7 @@ def db():
 
 
 # --- 層3：パスワードの保存方式 ------------------------------------------------
-SCRYPT_N, SCRYPT_R, SCRYPT_P, SCRYPT_LEN = 2**14, 8, 1, 32
+SCRYPT_N, SCRYPT_R, SCRYPT_P, SCRYPT_LEN = 2**14, 8, 5, 32
 LEGACY_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
@@ -72,13 +72,16 @@ def verify_password(password: str, stored: str) -> tuple[bool, bool]:
     try:
         n, r, p = int(parts[1]), int(parts[2]), int(parts[3])
         salt, expected = bytes.fromhex(parts[4]), bytes.fromhex(parts[5])
-    except ValueError:
+        if n <= 0 or r <= 0 or p <= 0 or not salt or not expected:
+            return False, False
+        if parts[0] == "scrypt":
+            secret = password.encode("utf-8")
+        else:
+            secret = hashlib.sha256(password.encode("utf-8")).hexdigest().encode("ascii")
+        derived = _scrypt(secret, salt, n, r, p, len(expected))
+    except (ValueError, OverflowError):
         return False, False
-    if parts[0] == "scrypt":
-        secret = password.encode("utf-8")
-    else:
-        secret = hashlib.sha256(password.encode("utf-8")).hexdigest().encode("ascii")
-    ok = secrets.compare_digest(_scrypt(secret, salt, n, r, p, len(expected)), expected)
+    ok = secrets.compare_digest(derived, expected)
     return ok, ok and parts[0] != "scrypt"
 
 

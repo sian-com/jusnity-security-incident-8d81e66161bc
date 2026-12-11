@@ -99,10 +99,12 @@ INSERT INTO portal_messages (member_id, body) VALUES
     (2, '旧アカウントからの問い合わせ（090-0000-0021 へ連絡希望）');
 
 -- アプリの接続ロールに残す権限（表ごと）
---   portal_jobs                                       : SELECT のみ
---   portal_members / sessions / applications / messages : SELECT, INSERT, UPDATE, DELETE（退会時の物理削除に DELETE が要る）
---   ops_audit_log                                     : INSERT のみ（アプリから読み出し・書き換え・削除はできない）
+--   portal_jobs     : SELECT のみ
+--   portal_members  : SELECT, INSERT, UPDATE, DELETE（退会時の物理削除に DELETE が要る。関連行は ON DELETE CASCADE）
+--   portal_sessions : SELECT, INSERT のみ
+--   ops_audit_log   : INSERT のみ（アプリから読み出し・書き換え・削除はできない）
 GRANT SELECT ON portal_jobs TO lab_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON portal_members, portal_sessions, portal_applications, portal_messages TO lab_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON portal_members TO lab_app;
+GRANT SELECT, INSERT ON portal_sessions TO lab_app;
 GRANT INSERT ON ops_audit_log TO lab_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lab_app;
+GRANT USAGE, SELECT ON SEQUENCE portal_members_member_id_seq, ops_audit_log_log_id_seq TO lab_app;
